@@ -86,7 +86,9 @@ hr{border:none;border-top:2px solid var(--border);}
 .cf{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.5rem;border:2px solid transparent;gap:.3rem;text-align:center;}
 .cb{background:linear-gradient(135deg,#5b6af0,#7c8cf8);overflow:hidden;}
 .cb::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 10px,rgba(255,255,255,.06) 10px,rgba(255,255,255,.06) 11px);}
-.cb-ico{font-size:1.8rem;position:relative;z-index:1;}
+.cb-ico{font-size:1.8rem;position:relative;z-index:1;-webkit-backface-visibility:hidden;backface-visibility:hidden;}
+.cf{-webkit-backface-visibility:hidden;}
+.cw.flipped .cb,.cw.matched .cb{visibility:hidden;transition:visibility 0s .2s;}
 .cf.noun{border-color:var(--noun-br);background:var(--noun-bg);transform:rotateY(180deg);}
 .cf.adj {border-color:var(--adj-br); background:var(--adj-bg); transform:rotateY(180deg);}
 .cf.verb{border-color:var(--verb-br);background:var(--verb-bg);transform:rotateY(180deg);}
@@ -230,6 +232,20 @@ hr{border:none;border-top:2px solid var(--border);}
 <script src="https://cdn.jsdelivr.net/npm/firebase@8.10.1/firebase-database.js" onerror="window._fbErr=true"></script>
 
 <script>
+/* ===== EQ audio: read text aloud WITHOUT symbols (blanks ___ become a pause) ===== */
+const EQ_AUDIO=(function(){
+  const ok='speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined';
+  let voice=null;
+  function pick(){if(!ok)return;const v=speechSynthesis.getVoices();voice=v.find(x=>/^en[-_]US/i.test(x.lang)&&/Samantha|Google|Natural|Aria|Jenny/i.test(x.name))||v.find(x=>/^en[-_]US/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null;}
+  if(ok){pick();try{speechSynthesis.addEventListener('voiceschanged',pick);}catch(_){}}
+  function clean(t){return String(t==null?'':t).replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/_+/g,' , ').replace(/&/g,' and ').replace(/%/g,' percent ').replace(/\s[-–—]+\s/g,' , ').replace(/[^\p{L}\p{N}\s.,;:!?'’"()$-]/gu,' ').replace(/\s+/g,' ').trim();}
+  function speak(t,rate){if(!ok)return false;const s=clean(t);if(!s)return false;try{speechSynthesis.cancel();}catch(_){}
+    const u=new SpeechSynthesisUtterance(s);u.lang='en-US';u.rate=rate||0.9;u.pitch=1;if(voice)u.voice=voice;speechSynthesis.speak(u);return true;}
+  function stop(){if(ok){try{speechSynthesis.cancel();}catch(_){}}}
+  function qText(q,opts){return q+'. '+opts.map((o,i)=>'ABCD'[i]+', '+o).join('. ')+'.';}
+  return {ok,clean,speak,stop,qText};
+})();
+
 /* ════════════════════════════════════════════════
    FIREBASE CONFIG  —  replace with your own
    ════════════════════════════════════════════════ */
@@ -807,6 +823,7 @@ function flipCard(idx) {
   flipped.push(idx);
   var wraps=document.querySelectorAll('.cw');
   wraps[idx].classList.add('flipped');
+  EQ_AUDIO.speak(cards[idx].word,0.85);
   document.getElementById('btn-skip').disabled=true;
 
   if(onlineMode) db.ref('rooms/'+roomCode).update({flipped:flipped,moveCount:moveCount});
